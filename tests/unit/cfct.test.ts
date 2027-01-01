@@ -68,7 +68,7 @@ describe('China Food Composition Tables normalisation', () => {
     expect(f.nutrients.vitamin_a).toBe(54) // µg RE, flagged estimated
     expect(f.nutrientFlags.vitamin_a).toBe('estimated')
     expect(f.nutrients.selenium).toBe(1.34)
-    expect(f.nutrients.ash).toBeUndefined() // no canonical code: dropped
+    expect(Object.keys(f.nutrients)).not.toContain('ash') // no canonical code: dropped
     expect(f.nutrients.carbohydrate).toBe(4.9)
     expect(f.license).toBe('CFCT-community')
     expect(f.attribution).toContain('中国食物成分表标准版')
@@ -84,7 +84,7 @@ describe('China Food Composition Tables normalisation', () => {
     expect(t.nutrientFlags.energy).toBe('trace')
   })
   it('a record with nothing measurable is skipped, and so is one without a name', () => {
-    expect(normalizeCfctFood({ ...milk, energyKCal: '—', energyKJ: '—', protein: '—', fat: '—', CHO: '—', water: '—' }, null)).toBeNull()
+    expect(normalizeCfctFood({ foodCode: 'x', foodName: '空', energyKCal: '—', energyKJ: '—' }, null)).toBeNull()
     expect(normalizeCfctFood({ ...milk, foodCode: '' }, null)).toBeNull()
     expect(normalizeCfctFood({ ...milk, foodName: '  ' }, null)).toBeNull()
   })

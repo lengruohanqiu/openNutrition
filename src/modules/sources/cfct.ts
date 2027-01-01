@@ -59,8 +59,14 @@ export interface CfctRecord {
   category?: string
 }
 
+/** The JSON fields that map onto canonical nutrients (all values per 100 g of the edible part). */
+type CfctNutrientField =
+  | 'water' | 'protein' | 'fat' | 'CHO' | 'dietaryFiber' | 'cholesterol'
+  | 'vitaminA' | 'thiamin' | 'riboflavin' | 'niacin' | 'vitaminC' | 'vitaminETotal'
+  | 'Ca' | 'P' | 'K' | 'Na' | 'Mg' | 'Fe' | 'Zn' | 'Se' | 'Cu' | 'Mn'
+
 /** 字段 -> [code, flag]. Minerals in mg except selenium in µg, per 100 g of the edible part. */
-const CFCT_NUTRIENTS: Record<keyof Omit<CfctRecord, 'foodCode' | 'foodName' | 'englishName' | 'edible' | 'remark' | 'category'>, [NutrientCode, NutrientFlags[NutrientCode]?]> = {
+const CFCT_NUTRIENTS: Record<CfctNutrientField, [NutrientCode, NutrientFlags[NutrientCode]?]> = {
   water: ['water'],
   protein: ['protein'],
   fat: ['fat'],
@@ -113,7 +119,7 @@ export function normalizeCfctFood(rec: CfctRecord, version: string | null): Norm
   const nutrients: NutrientMap = {}
   const flags: NutrientFlags = {}
   for (const [field, [code, flag]] of Object.entries(CFCT_NUTRIENTS)) {
-    const { value, trace } = parseCfctValue(rec[field as keyof CfctRecord] as string | undefined)
+    const { value, trace } = parseCfctValue(rec[field as CfctNutrientField])
     if (value === null) continue
     nutrients[code] = Math.round(value * 10000) / 10000
     if (trace || flag) flags[code] = trace ? 'trace' : flag
