@@ -72,9 +72,16 @@ jobs:
           { printf 'Run: %s/%s/actions/runs/%s\n\n```\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
             tail -n 120 "$RUNNER_TEMP/local-build.log" 2>/dev/null || echo '(no log captured)'
             printf '\n```\n'; } > "$RUNNER_TEMP/failure-body.md"
-          NUM=$(gh issue list --state open --search "$TITLE in:title" --json number --jq '.[0].number // empty')
-          if [ -n "$NUM" ]; then gh issue edit "$NUM" --body-file "$RUNNER_TEMP/failure-body.md"
-          else gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/failure-body.md"; fi
+          API="https://api.github.com/repos/$GITHUB_REPOSITORY"
+          AUTH="Authorization: Bearer $GH_TOKEN"
+          NUM=$(curl -sf -H "$AUTH" "$API/issues?state=open" | jq -r --arg t "$TITLE" '.[] | select(.title==$t) | .number' | head -1 || true)
+          if [ -n "$NUM" ]; then
+            PAYLOAD=$(jq -n --arg body "$(cat "$RUNNER_TEMP/failure-body.md")" '{body:$body}')
+            curl -sf -X PATCH -H "$AUTH" -H "Accept: application/vnd.github+json" -d "$PAYLOAD" "$API/issues/$NUM" > /dev/null || true
+          else
+            PAYLOAD=$(jq -n --arg title "$TITLE" --arg body "$(cat "$RUNNER_TEMP/failure-body.md")" '{title:$title, body:$body}')
+            curl -sf -X POST -H "$AUTH" -H "Accept: application/vnd.github+json" -d "$PAYLOAD" "$API/issues" > /dev/null || true
+          fi
 
       # the shell and the on-phone app into www, then www and the plugin list into the Android project
       - name: Build the shell and sync Capacitor
