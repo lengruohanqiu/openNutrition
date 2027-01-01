@@ -1,0 +1,125 @@
+# Builds the Android APK with the China food source branch: the app shell, the on-phone app
+# (scripts/local/build.mjs, whose catalogue includes the bundled seed/ — USDA and the China Food
+# Composition Tables) and the sideload APK, signed so it installs on a phone.
+#
+# Signing: when the repository secret ANDROID_KEYSTORE_BASE64 (a base64 .keystore, with
+# ANDROID_KEYSTORE_PASSWORD and ANDROID_KEY_ALIAS) is set, that key signs the APK and every future
+# build updates over it. Without the secret a fresh key is generated per run and uploaded next to
+# the APK — the first install works, but a later build from a new key will not update over it, so
+# download the keystore artifact and turn it into the three secrets.
+#
+# The versionCode climbs with every run (1000 + run number), so the sideload self-updater accepts
+# a newer build over an older one of the same key.
+name: Android (china food source)
+
+on:
+  push:
+    branches: [china-food-source]
+    paths:
+      - 'src/**'
+      - 'scripts/**'
+      - 'seed/**'
+      - 'mobile/**'
+      - 'package.json'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mobile/package-lock.json
+
+      # the web app and the on-phone app's catalogue (worker, seed, static export into .local-out/)
+      - run: npm ci
+      - run: node scripts/local/build.mjs
+
+      # the shell and the on-phone app into www, then www and the plugin list into the Android project
+      - name: Build the shell and sync Capacitor
+        working-directory: mobile
+        run: |
+          npm ci
+          npm run build:android
+          test -f android/app/src/main/assets/public/index.html
+          test -f android/app/src/main/assets/public/app-index.html
+
+      - name: Gradle build (sideload release, unsigned)
+        working-directory: mobile/android
+        run: ./gradlew --no-daemon assembleSideloadRelease -PversionCodeOverride=$((1000 + ${{ github.run_number }}))
+
+      - name: Sign the APK
+        id: sign
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -e
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          VER=$(node -p "require('./mobile/package.json').version")
+          OUT=mobile/android/app/build/outputs/apk/sideload/release
+          UNSIGNED="$OUT/app-sideload-release-unsigned.apk"
+          test -f "$UNSIGNED"
+          KEYDIR="$RUNNER_TEMP/keys" && mkdir -p "$KEYDIR"
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ] && [ -n "$KS_ALIAS" ]; then
+            echo "$KS_B64" | base64 -d > "$KEYDIR/release.keystore"
+            KEY_MODE=secret
+          else
+            keytool -genkeypair -keystore "$KEYDIR/release.keystore" -storepass opennutrition \
+              -keypass opennutrition -alias opennutrition -keyalg RSA -keysize 2048 -validity 10950 \
+              -dname "CN=openNutrition china-food-source, O=local, C=CN"
+            KS_PASS=opennutrition
+            KS_ALIAS=opennutrition
+            KEY_MODE=ephemeral
+            echo "## Signing key" >> "$GITHUB_STEP_SUMMARY"
+            echo "**No ANDROID_KEYSTORE_BASE64 secret: this build was signed with a fresh key.**" >> "$GITHUB_STEP_SUMMARY"
+            echo "Install works, but a future build signed by another fresh key will not update over this one." >> "$GITHUB_STEP_SUMMARY"
+            echo "Download the **android-keystore** artifact and set the three secrets" >> "$GITHUB_STEP_SUMMARY"
+            echo "(\`ANDROID_KEYSTORE_BASE64\` = the .keystore file base64-encoded, \`ANDROID_KEYSTORE_PASSWORD\` = \`opennutrition\`, \`ANDROID_KEY_ALIAS\` = \`opennutrition\`) for stable updates." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          "$BT/zipalign" -f -p 4 "$UNSIGNED" "$KEYDIR/aligned.apk"
+          NAME="openNutrition-$VER-chinafood.apk"
+          "$BT/apksigner" sign --ks "$KEYDIR/release.keystore" --ks-pass "env:KS_PASS" --ks-key-alias "$KS_ALIAS" \
+            --out "$KEYDIR/$NAME" "$KEYDIR/aligned.apk"
+          "$BT/apksigner" verify --print-certs "$KEYDIR/$NAME" | grep -i "SHA-256" || true
+          "$BT/aapt2" dump badging "$KEYDIR/$NAME" | grep -E "^package" || true
+          echo "apk=$KEYDIR/$NAME" >> "$GITHUB_OUTPUT"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "key_mode=$KEY_MODE" >> "$GITHUB_OUTPUT"
+          echo "keystore=$KEYDIR/release.keystore" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openNutrition-android-apk
+          path: ${{ steps.sign.outputs.apk }}
+          retention-days: 30
+
+      - uses: actions/upload-artifact@v4
+        if: steps.sign.outputs.key_mode == 'ephemeral'
+        with:
+          name: android-keystore
+          path: ${{ steps.sign.outputs.keystore }}
+          retention-days: 30

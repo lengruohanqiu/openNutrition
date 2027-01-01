@@ -32,6 +32,13 @@ export const LICENSES = {
       '此開放資料依政府資料開放授權條款 (Open Government Data License) 進行公眾釋出，使用者於遵守本條款各項規定之前提下，得利用之。政府資料開放授權條款：https://data.gov.tw/license',
     redistributable: true,
   },
+  cfct: {
+    id: 'CFCT-community',
+    name: 'China Food Composition Tables, standard edition (community digitization)',
+    url: 'https://github.com/Sanotsu/china-food-composition-data',
+    attribution: '《中国食物成分表标准版》社区数字化数据，github.com/Sanotsu/china-food-composition-data',
+    redistributable: true,
+  },
   dsld: {
     id: 'US-PD',
     name: 'U.S. Government work (public domain)',

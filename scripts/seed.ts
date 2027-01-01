@@ -1,9 +1,11 @@
-// Seed a fresh server with the bundled public-domain data:
+// Seed a fresh server with the bundled data:
 //  - USDA FoodData Central Foundation Foods (CC0), seed/usda-foundation-*.json.gz
+//  - China Food Composition Tables, standard edition (community digitization), seed/cfct-*.json.gz
 //  - a small set of NIH DSLD supplement labels (US government work), seed/dsld/*.json
 // Safe to run more than once. Larger datasets: see docs/data-sources.md.
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
+import { normalizeCfctFood, type CfctRecord } from '../src/modules/sources/cfct'
 import { normalizeFdcFood } from '../src/modules/sources/usda'
 import { normalizeDsldLabel, type NormalizedSupplement } from '../src/modules/sources/dsld'
 import { upsertSupplements } from '../src/modules/supplements/service'
@@ -20,6 +22,15 @@ try {
     await batch.flush()
     await finishRun(db, runId, batch.stats)
     console.log(`\nUSDA Foundation Foods: ${batch.stats.written} records`)
+  }
+  const cfctFile = (await readdir(SEED)).find((f) => f.startsWith('cfct-'))
+  if (cfctFile) {
+    const runId = await startRun(db, 'cfct', cfctFile, '标准版第6版')
+    const batch = new FoodBatcher(db, runId)
+    for await (const rec of streamJsonArray(path.join(SEED, cfctFile))) await batch.add(normalizeCfctFood(rec as CfctRecord, '标准版第6版'))
+    await batch.flush()
+    await finishRun(db, runId, batch.stats)
+    console.log(`\nChina Food Composition Tables: ${batch.stats.written} records`)
   }
   const dir = path.join(SEED, 'dsld')
   const labels: NormalizedSupplement[] = []

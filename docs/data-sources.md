@@ -11,6 +11,7 @@ energy within 10 %) are listed for a moderator, who can link them (`duplicate_of
 | --- | --- | --- | --- |
 | Open Food Facts | packaged foods, barcodes | data ODbL 1.0, images CC BY-SA 3.0 | test fixtures only |
 | USDA FoodData Central | generic foods, detailed nutrients | public domain / CC0 | Foundation Foods 2026-04 (`seed/`) |
+| China Food Composition Tables (standard edition) | Chinese generic foods, named in Chinese | book © 人民卫生出版社; community digitization, import at your own judgement | `seed/cfct-*.json.gz` (1 677 foods) |
 | Swiss Food Composition Database (FSVO) | Swiss generic foods | free use incl. commercial, with source acknowledgement | not bundled; import the workbook |
 | Taiwan Food Nutrient Database (TFDA) | Taiwanese generic foods, cooked staples, local dishes | Open Government Data License 1.0 (Taiwan), with its attribution notice | six foods in a test fixture; import the CSV |
 | Your own food tables (CSV) | regional foods, a national table, a canteen menu | whatever licence the table has: only import what you may share with your users | none; `npm run import:csv` |
@@ -90,6 +91,23 @@ npm run import:csv -- --delete --id=ifct                               # the who
   unknown. Without energy, it is worked out from protein, carbs and fat (4/4/9) and marked as calculated.
 - Every food carries the table's name, licence and attribution; the about page lists each table. Rerunning
   updates the same foods. Diary entries keep their numbers when a table is deleted.
+
+## China Food Composition Tables (standard edition)
+
+- The digitization (JSON, one file per food group) comes from
+  https://github.com/Sanotsu/china-food-composition-data: the "能量和食物一般营养成分" tables of the
+  6th standard edition, read from scans by two vision models, cross-checked and hand corrected
+  (1 677 foods; the infant-formula group the book prints as branded products is not included). Use
+  the `json_data_v3_*_fixed_en` folder, which carries the book's English names.
+- `npm run import:cfct -- ./imports/json_data_v3_20260825_qwen38max_kimi_k3_fixed_en` — the Chinese
+  name is the record's name (records carry `language: zh`, and a reader using the app in Chinese sees
+  these foods first); the English name, where the book has one, is stored alongside it.
+- Values are per 100 g of the edible part. "Tr" is stored as 0 with the trace flag, "—" stays unknown;
+  energy prefers the kcal cell and falls back to kJ (flagged derived); vitamin A is µg retinol
+  equivalents (RE), flagged estimated. Carbohydrate is total carbohydrate, fibre included.
+- Terms: the book is a commercial publication (人民卫生出版社); the JSON files are a community
+  digitization without an explicit licence. Self-hosting operators decide themselves whether to import
+  and serve the data. Every record's attribution names the book and the digitization repo.
 
 ## NIH DSLD
 

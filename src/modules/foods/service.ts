@@ -232,6 +232,13 @@ export async function searchFoods(db: Db, userId: string, input: SearchInput, lo
   // protein per kcal; rows with almost no energy (broken records, water) do not get to win
   const energyCol = sql`(${foods.nutrients} ->> 'energy')::float`
   const proteinDensity = sql`(case when ${energyCol} >= 10 then (${foods.nutrients} ->> 'protein')::float / ${energyCol} end) desc nulls last`
+  // a non-English reader sees their own table first: the Chinese name of the China Food Composition
+  // Tables beats the English USDA record that an English search term would otherwise rank higher
+  let ownLanguage: SQL | null = null
+  if (locale && locale !== 'en') {
+    const langs = locale === 'zh-Hant' ? ['zh-TW', 'zh'] : [locale === 'zh-TW' ? 'zh-TW' : locale.split('-')[0]]
+    ownLanguage = sql`(case when ${foods.language} in (${sql.join(langs.map((l) => sql`${l}`), sql`, `)}) then 1 else 0 end) desc`
+  }
   let order: SQL[]
   if (key) {
     // connecting words never have to match ("petto di pollo", "flocons d'avoine", "milk of ...")
@@ -266,6 +273,8 @@ export async function searchFoods(db: Db, userId: string, input: SearchInput, lo
       ...(input.sort === 'protein' ? [proteinDensity] : []),
       // what this person actually eats beats any catalogue guess
       sql`(select count(*) from diary_entries de where de.user_id = ${userId} and de.food_id = ${foods.id} and de.date > current_date - 120) desc`,
+      // the person's own table beats a foreign one of the same food
+      ...(ownLanguage ? [ownLanguage] : []),
       // the plain food first: "chicken breast" means the meat, not fried coated breast or a salad, unless asked for
       ...(unusual.length ? [sql`(case when ${foods.searchText} ~ ${'\\m(' + unusual.join('|') + ')(s|es|d|ed)?\\M'} then 1 else 0 end) asc`] : []),
       // what was typed beats its translation: "Haferflocken" lists the Swiss record before "Oats";
@@ -280,7 +289,12 @@ export async function searchFoods(db: Db, userId: string, input: SearchInput, lo
       desc(foods.completeness),
     ]
   } else {
-    order = [...(input.sort === 'protein' ? [proteinDensity] : []), desc(foods.completeness), sql`${foods.name}`]
+    order = [
+      ...(ownLanguage ? [ownLanguage] : []),
+      ...(input.sort === 'protein' ? [proteinDensity] : []),
+      desc(foods.completeness),
+      sql`${foods.name}`,
+    ]
   }
   if (!key) {
     const rows = await db

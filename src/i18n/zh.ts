@@ -848,6 +848,7 @@ const zh: Record<MessageKey, string> = {
   'source.off': 'Open Food Facts',
   'source.swiss': '瑞士数据库',
   'source.tfda': '台湾数据库',
+  'source.cfct': '中国食物成分表',
   'source.csv': "营养成分表",
   'source.user': '社区',
   'source.dsld': 'NIH DSLD',

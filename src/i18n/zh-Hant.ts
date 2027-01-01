@@ -1621,6 +1621,7 @@ const zhHant: Record<MessageKey, string> = {
   'ai.cc.noAccounts': '這台伺服器上沒有其他帳號。',
   'ai.cc.accountUse': '{name} 使用 Claude Code',
   'source.tfda': '台灣資料庫',
+  'source.cfct': '中國食物成分表',
   'source.csv': '營養成分表',
   'stats.custom.title': '「統計」畫面',
   'stats.custom.hint': '把你從不看的卡片關掉，其餘照你的順序排列。期間選擇一定會在它影響的第一張卡片上方。',

@@ -843,6 +843,7 @@ const en = {
   'source.off': 'Open Food Facts',
   'source.swiss': 'Swiss DB',
   'source.tfda': 'Taiwan DB',
+  'source.cfct': 'China DB',
   'source.csv': "Food table",
   'source.user': 'Community',
   'source.dsld': 'NIH DSLD',
