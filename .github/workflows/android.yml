@@ -7,6 +7,7 @@
 # build updates over it. Without the secret a fresh key is generated per run and uploaded next to
 # the APK — the first install works, but a later build from a new key will not update over it, so
 # download the keystore artifact and turn it into the three secrets.
+# With the three ANDROID_KEYSTORE_* repository secrets set, every run reuses the fixed signing key.
 #
 # The versionCode climbs with every run (1000 + run number), so the sideload self-updater accepts
 # a newer build over an older one of the same key.
