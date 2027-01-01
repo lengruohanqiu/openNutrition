@@ -26,6 +26,7 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 concurrency:
   group: android-${{ github.ref }}
@@ -55,7 +56,25 @@ jobs:
 
       # the web app and the on-phone app's catalogue (worker, seed, static export into .local-out/)
       - run: npm ci
-      - run: node scripts/local/build.mjs
+      - name: Build worker, seed and exported app
+        run: |
+          set -o pipefail
+          node scripts/local/build.mjs 2>&1 | tee "$RUNNER_TEMP/local-build.log"
+
+      # Actions job logs need repository auth to download; put the failure tail in an issue so the
+      # branch owner can read it from anywhere (including the public API) without digging in the UI.
+      - name: Report local build failure log
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TITLE="Android CI failure log (china-food-source)"
+          { printf 'Run: %s/%s/actions/runs/%s\n\n```\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
+            tail -n 120 "$RUNNER_TEMP/local-build.log" 2>/dev/null || echo '(no log captured)'
+            printf '\n```\n'; } > "$RUNNER_TEMP/failure-body.md"
+          NUM=$(gh issue list --state open --search "$TITLE in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$NUM" ]; then gh issue edit "$NUM" --body-file "$RUNNER_TEMP/failure-body.md"
+          else gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/failure-body.md"; fi
 
       # the shell and the on-phone app into www, then www and the plugin list into the Android project
       - name: Build the shell and sync Capacitor
